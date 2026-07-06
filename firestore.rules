@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function doseRecordBelongsToOwner() {
+      return signedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    function existingDoseRecordBelongsToOwner() {
+      return signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    function doseRecordIdBelongsToOwner(recordId) {
+      return signedIn() && recordId.matches(request.auth.uid + '_[0-9]{8}');
+    }
+
+    match /users/{uid} {
+      allow read, create, update: if isOwner(uid);
+      allow delete: if false;
+    }
+
+    match /notification_settings/{uid} {
+      allow read, create, update: if isOwner(uid);
+      allow delete: if false;
+    }
+
+    match /notification_runs/{uid} {
+      allow read, create, update: if isOwner(uid);
+      allow delete: if false;
+    }
+
+    match /dose_records/{recordId} {
+      allow get: if doseRecordIdBelongsToOwner(recordId);
+      allow list: if existingDoseRecordBelongsToOwner();
+      allow create: if doseRecordBelongsToOwner();
+      allow update: if existingDoseRecordBelongsToOwner() && doseRecordBelongsToOwner();
+      allow delete: if false;
+    }
+  }
+}
